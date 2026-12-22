@@ -89,6 +89,7 @@ const state = {
   activeDocumentId: null,
   strokeRecorded: false,
   strokeErase: false,
+  shapeDraft: null,
   autoSaveFailed: false,
 };
 
@@ -239,7 +240,27 @@ function toolLabel(tool) {
     return "Select";
   }
 
+  if (tool === "fill") {
+    return "Fill";
+  }
+
+  if (tool === "line") {
+    return "Line";
+  }
+
+  if (tool === "rectangle") {
+    return "Rectangle";
+  }
+
   return "Brush";
+}
+
+// Picking a color keeps the current drawing tool, except where it cannot use one.
+function useDrawingTool() {
+  if (["eraser", "eyedropper", "select"].includes(state.tool)) {
+    state.tool = "brush";
+    clearSelection();
+  }
 }
 
 function getCanvasCursor() {
@@ -372,6 +393,14 @@ function renderCanvas() {
     }
   }
 
+  if (state.shapeDraft) {
+    getShapeCells(state.shapeDraft).forEach((index) => {
+      const { x, y } = getCoordinates(index);
+      ctx.fillStyle = state.strokeErase ? "rgba(255, 255, 255, 0.85)" : state.selectedColor;
+      ctx.fillRect(x * state.zoom, y * state.zoom, state.zoom, state.zoom);
+    });
+  }
+
   if (state.selectionDraft) {
     drawSelectionFrame(getSelectionBounds(state.selectionDraft), false);
   } else if (state.selectionDrag) {
@@ -417,7 +446,7 @@ function renderPalette() {
 
     button.addEventListener("click", () => {
       state.selectedColor = color;
-      state.tool = "brush";
+      useDrawingTool();
       renderAll();
       setStatus(`Selected ${color.toUpperCase()}.`);
       persistState();
@@ -645,7 +674,7 @@ function normalizeStoredDocument(documentData, fallbackFileName) {
     zoom: getSafeZoom(width, height, Number(documentData.zoom) || 22),
     showGrid: documentData.showGrid !== false,
     snapSize: normalizeSnapSize(documentData.snapSize),
-    tool: ["brush", "eraser", "eyedropper", "select"].includes(documentData.tool)
+    tool: ["brush", "eraser", "eyedropper", "select", "fill", "line", "rectangle"].includes(documentData.tool)
       ? documentData.tool
       : "brush",
     selectedColor: normalizeHex(documentData.selectedColor || "") || "#ff6f91",
@@ -733,6 +762,7 @@ function clearSelection() {
   state.selection = null;
   state.selectionDraft = null;
   state.selectionDrag = null;
+  state.shapeDraft = null;
 }
 
 function getSelectionBounds(draft) {
@@ -1032,6 +1062,16 @@ function setTool(tool) {
     return;
   }
 
+  if (tool === "fill") {
+    setStatus("Fill selected. Click an area to fill it.");
+    return;
+  }
+
+  if (tool === "line" || tool === "rectangle") {
+    setStatus(`${toolLabel(tool)} selected. Drag on the canvas and release to draw.`);
+    return;
+  }
+
   setStatus(`Brush selected with ${state.selectedColor.toUpperCase()}.`);
 }
 
@@ -1062,35 +1102,22 @@ function sampleCell(index) {
   setStatus(`Picked ${color.toUpperCase()} from the grid.`);
 }
 
-// Paints every cell on the line between two cells so fast drags leave no gaps.
-function paintLine(fromIndex, toIndex, forceErase = false) {
-  const color = forceErase || state.tool === "eraser" ? null : state.selectedColor;
+function getLineCells(fromIndex, toIndex) {
   const from = getCoordinates(fromIndex);
   const to = getCoordinates(toIndex);
   const dx = Math.abs(to.x - from.x);
   const dy = -Math.abs(to.y - from.y);
   const stepX = from.x < to.x ? 1 : -1;
   const stepY = from.y < to.y ? 1 : -1;
+  const indexes = [];
   let error = dx + dy;
   let { x, y } = from;
-  let changed = false;
 
   while (true) {
-    const index = getIndex(x, y);
-
-    if (state.cells[index] !== color) {
-      // One undo step per stroke, and only if the stroke changes something.
-      if (!state.strokeRecorded) {
-        commitHistorySnapshot();
-        state.strokeRecorded = true;
-      }
-
-      writeCell(index, color);
-      changed = true;
-    }
+    indexes.push(getIndex(x, y));
 
     if (x === to.x && y === to.y) {
-      break;
+      return indexes;
     }
 
     const doubled = 2 * error;
@@ -1105,8 +1132,89 @@ function paintLine(fromIndex, toIndex, forceErase = false) {
       y += stepY;
     }
   }
+}
 
-  if (changed) {
+function getRectangleCells(fromIndex, toIndex) {
+  const from = getCoordinates(fromIndex);
+  const to = getCoordinates(toIndex);
+  const left = Math.min(from.x, to.x);
+  const right = Math.max(from.x, to.x);
+  const top = Math.min(from.y, to.y);
+  const bottom = Math.max(from.y, to.y);
+  const indexes = [];
+
+  for (let x = left; x <= right; x += 1) {
+    indexes.push(getIndex(x, top), getIndex(x, bottom));
+  }
+
+  for (let y = top + 1; y < bottom; y += 1) {
+    indexes.push(getIndex(left, y), getIndex(right, y));
+  }
+
+  return indexes;
+}
+
+function getShapeCells(draft) {
+  return draft.tool === "line"
+    ? getLineCells(draft.start, draft.end)
+    : getRectangleCells(draft.start, draft.end);
+}
+
+// Returns the connected area (up, down, left, right) that shares one color.
+function getFillCells(startIndex) {
+  const target = state.cells[startIndex];
+  const seen = new Uint8Array(state.cells.length);
+  const stack = [startIndex];
+  const indexes = [];
+  seen[startIndex] = 1;
+
+  const visit = (index) => {
+    if (!seen[index] && state.cells[index] === target) {
+      seen[index] = 1;
+      stack.push(index);
+    }
+  };
+
+  while (stack.length > 0) {
+    const index = stack.pop();
+    const { x, y } = getCoordinates(index);
+    indexes.push(index);
+
+    if (x > 0) visit(index - 1);
+    if (x < state.width - 1) visit(index + 1);
+    if (y > 0) visit(index - state.width);
+    if (y < state.height - 1) visit(index + state.width);
+  }
+
+  return indexes;
+}
+
+// One undo step per stroke, and only if the stroke changes something.
+function applyColor(indexes, color) {
+  let changed = false;
+
+  indexes.forEach((index) => {
+    if (state.cells[index] === color) {
+      return;
+    }
+
+    if (!state.strokeRecorded) {
+      commitHistorySnapshot();
+      state.strokeRecorded = true;
+    }
+
+    writeCell(index, color);
+    changed = true;
+  });
+
+  return changed;
+}
+
+// Paints every cell on the line between two cells so fast drags leave no gaps.
+function paintLine(fromIndex, toIndex, forceErase = false) {
+  const color = forceErase || state.tool === "eraser" ? null : state.selectedColor;
+
+  if (applyColor(getLineCells(fromIndex, toIndex), color)) {
     renderCanvas();
   }
 }
@@ -1316,6 +1424,19 @@ function handlePaintStart(event) {
   state.lastCellIndex = cellIndex;
   state.strokeRecorded = false;
   elements.canvas.setPointerCapture(event.pointerId);
+
+  if (state.tool === "line" || state.tool === "rectangle") {
+    state.shapeDraft = { tool: state.tool, start: cellIndex, end: cellIndex };
+    renderCanvas();
+    return;
+  }
+
+  if (state.tool === "fill") {
+    applyColor(getFillCells(cellIndex), state.strokeErase ? null : state.selectedColor);
+    renderCanvas();
+    return;
+  }
+
   paintLine(cellIndex, cellIndex, state.strokeErase);
 }
 
@@ -1356,12 +1477,30 @@ function handlePaintMove(event) {
     return;
   }
 
+  if (state.shapeDraft) {
+    state.lastCellIndex = cellIndex;
+    state.shapeDraft.end = cellIndex;
+    renderCanvas();
+    return;
+  }
+
+  if (state.tool === "fill") {
+    renderCanvas();
+    return;
+  }
+
   const previousIndex = state.lastCellIndex;
   state.lastCellIndex = cellIndex;
   paintLine(previousIndex, cellIndex, state.strokeErase);
 }
 
 function handlePaintEnd(event) {
+  if (state.shapeDraft) {
+    applyColor(getShapeCells(state.shapeDraft), state.strokeErase ? null : state.selectedColor);
+    state.shapeDraft = null;
+    renderCanvas();
+  }
+
   if (state.tool === "select") {
     if (state.selectionDraft) {
       finishSelectionDraft();
@@ -1385,6 +1524,7 @@ function handlePaintEnd(event) {
 }
 
 function handlePaintCancel(event) {
+  state.shapeDraft = null;
   if (state.tool === "select") {
     if (state.selectionDraft) {
       state.selectionDraft = null;
@@ -1856,7 +1996,7 @@ function handleHexApply() {
   }
 
   state.selectedColor = normalized;
-  state.tool = "brush";
+  useDrawingTool();
   renderAll();
   persistState();
   setStatus(`Color changed to ${normalized.toUpperCase()}.`);
@@ -1976,7 +2116,7 @@ function bindEvents() {
 
   elements.colorPicker.addEventListener("input", () => {
     state.selectedColor = elements.colorPicker.value.toLowerCase();
-    state.tool = "brush";
+    useDrawingTool();
     renderAll();
     persistState();
   });
@@ -2107,6 +2247,15 @@ function bindEvents() {
       setTool("eyedropper");
     } else if (event.key.toLowerCase() === "s") {
       setTool("select");
+    } else if (event.key.toLowerCase() === "g") {
+      setTool("fill");
+    } else if (event.key.toLowerCase() === "l") {
+      setTool("line");
+    } else if (event.key.toLowerCase() === "u") {
+      setTool("rectangle");
+    } else if (event.key === "Escape" && state.shapeDraft) {
+      state.shapeDraft = null;
+      renderCanvas();
     } else if (event.key === "Escape" && (state.selection || state.selectionDraft || state.selectionDrag)) {
       if (state.selectionDrag?.committed) {
         finishSelectionDrag(true);
