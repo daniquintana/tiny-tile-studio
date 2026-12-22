@@ -5,14 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tiny Tile Studio</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./styles.css?v=20261222c" />
-    <script src="./app.js?v=20261222c" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=20261222d" />
+    <script src="./app.js?v=20261222d" defer></script>
   </head>
   <body>
     <div class="app-shell">
-      <header class="hero-card">
+      <header class="top-bar">
         <div class="hero-copy">
-          <p class="eyebrow">Local Pixel Art Workshop</p>
           <h1>Tiny Tile Studio</h1>
         </div>
 
@@ -34,7 +33,135 @@
       </header>
 
       <main class="workspace">
+        <nav class="tool-rail panel-card" aria-label="Tools">
+          <div class="rail-group" role="group" aria-label="Drawing tools">
+          <button class="tool-button rail-button is-active" data-tool="brush" title="Brush (B)" aria-label="Brush" aria-keyshortcuts="B"><svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M9 0h2v1h-2zM8 1h4v1h-4zM7 2h4v1h-4zM6 3h4v1h-4zM5 4h4v1h-4zM4 5h4v1h-4zM3 6h3v1h-3zM2 7h3v1h-3zM1 8h3v1h-3zM1 9h2v1h-2zM0 10h2v1h-2z"/></svg></button>
+          <button class="tool-button rail-button" data-tool="eraser" title="Eraser (E)" aria-label="Eraser" aria-keyshortcuts="E"><svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M6 1h2v1h-2zM5 2h4v1h-4zM4 3h6v1h-6zM3 4h6v1h-6zM2 5h1v1h-1zM4 5h4v1h-4zM1 6h1v1h-1zM5 6h2v1h-2zM1 7h1v1h-1zM5 7h1v1h-1zM2 8h1v1h-1zM4 8h1v1h-1zM3 9h1v1h-1zM1 11h10v1h-10z"/></svg></button>
+          <button class="tool-button rail-button" data-tool="eyedropper" title="Eyedropper (I)" aria-label="Eyedropper" aria-keyshortcuts="I"><svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M8 0h3v1h-3zM7 1h5v1h-5zM5 2h1v1h-1zM7 2h5v1h-5zM6 3h5v1h-5zM5 4h4v1h-4zM4 5h1v1h-1zM7 5h2v1h-2zM3 6h1v1h-1zM6 6h1v1h-1zM2 7h1v1h-1zM5 7h1v1h-1zM1 8h1v1h-1zM4 8h1v1h-1zM1 9h1v1h-1zM3 9h1v1h-1zM0 10h2v1h-2zM0 11h1v1h-1z"/></svg></button>
+          <button class="tool-button rail-button" data-tool="select" title="Select (S)" aria-label="Select" aria-keyshortcuts="S"><svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M0 0h2v1h-2zM3 0h2v1h-2zM6 0h2v1h-2zM9 0h2v1h-2zM0 1h1v1h-1zM11 1h1v1h-1zM0 3h1v1h-1zM11 3h1v1h-1zM0 4h1v1h-1zM11 4h1v1h-1zM0 6h1v1h-1zM11 6h1v1h-1zM0 7h1v1h-1zM11 7h1v1h-1zM0 9h1v1h-1zM11 9h1v1h-1zM1 10h2v1h-2zM4 10h2v1h-2zM7 10h2v1h-2zM10 10h2v1h-2z"/></svg></button>
+          <button class="tool-button rail-button" data-tool="fill" title="Fill (G)" aria-label="Fill" aria-keyshortcuts="G"><svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M4 0h2v1h-2zM3 1h1v1h-1zM6 1h1v1h-1zM2 2h4v1h-4zM7 2h1v1h-1zM1 3h6v1h-6zM0 4h8v1h-8zM1 5h8v1h-8zM10 5h1v1h-1zM2 6h6v1h-6zM10 6h1v1h-1zM3 7h4v1h-4zM9 7h3v1h-3zM4 8h2v1h-2zM9 8h3v1h-3zM10 9h1v1h-1zM0 11h12v1h-12z"/></svg></button>
+          <button class="tool-button rail-button" data-tool="line" title="Line (L)" aria-label="Line" aria-keyshortcuts="L"><svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M9 0h3v1h-3zM9 1h3v1h-3zM8 2h4v1h-4zM7 3h2v1h-2zM6 4h2v1h-2zM5 5h2v1h-2zM4 6h2v1h-2zM3 7h2v1h-2zM0 8h4v1h-4zM0 9h3v1h-3zM0 10h3v1h-3z"/></svg></button>
+          <button class="tool-button rail-button" data-tool="rectangle" title="Rectangle (U)" aria-label="Rectangle" aria-keyshortcuts="U"><svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M0 1h12v1h-12zM0 2h1v1h-1zM11 2h1v1h-1zM0 3h1v1h-1zM11 3h1v1h-1zM0 4h1v1h-1zM11 4h1v1h-1zM0 5h1v1h-1zM11 5h1v1h-1zM0 6h1v1h-1zM11 6h1v1h-1zM0 7h1v1h-1zM11 7h1v1h-1zM0 8h1v1h-1zM11 8h1v1h-1zM0 9h12v1h-12z"/></svg></button>
+          </div>
+          <div class="rail-group" role="group" aria-label="History and clipboard">
+          <button id="undo-button" class="tool-button rail-button" title="Undo (Cmd/Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M4 1h1v1h-1zM3 2h2v1h-2zM2 3h8v1h-8zM3 4h2v1h-2zM9 4h2v1h-2zM4 5h1v1h-1zM10 5h2v1h-2zM10 6h2v1h-2zM10 7h2v1h-2zM9 8h2v1h-2zM3 9h6v1h-6z"/></svg></button>
+          <button id="redo-button" class="tool-button rail-button" title="Redo (Cmd/Ctrl+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M7 1h1v1h-1zM7 2h2v1h-2zM2 3h8v1h-8zM1 4h2v1h-2zM7 4h2v1h-2zM0 5h2v1h-2zM7 5h1v1h-1zM0 6h2v1h-2zM0 7h2v1h-2zM1 8h2v1h-2zM3 9h6v1h-6z"/></svg></button>
+          <button id="copy-selection-button" class="tool-button rail-button" title="Copy selection (Cmd/Ctrl+C)" aria-label="Copy selection" disabled><svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M0 0h6v1h-6zM0 1h1v1h-1zM5 1h1v1h-1zM0 2h1v1h-1zM3 2h7v1h-7zM0 3h1v1h-1zM3 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM3 4h1v1h-1zM9 4h1v1h-1zM0 5h1v1h-1zM3 5h1v1h-1zM9 5h1v1h-1zM0 6h4v1h-4zM9 6h1v1h-1zM3 7h1v1h-1zM9 7h1v1h-1zM3 8h1v1h-1zM9 8h1v1h-1zM3 9h7v1h-7z"/></svg></button>
+          <button id="paste-selection-button" class="tool-button rail-button" title="Paste selection (Cmd/Ctrl+V)" aria-label="Paste selection" disabled><svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M4 0h4v1h-4zM1 1h3v1h-3zM8 1h3v1h-3zM1 2h1v1h-1zM3 2h6v1h-6zM10 2h1v1h-1zM1 3h1v1h-1zM10 3h1v1h-1zM1 4h1v1h-1zM3 4h6v1h-6zM10 4h1v1h-1zM1 5h1v1h-1zM10 5h1v1h-1zM1 6h1v1h-1zM3 6h6v1h-6zM10 6h1v1h-1zM1 7h1v1h-1zM10 7h1v1h-1zM1 8h1v1h-1zM3 8h4v1h-4zM10 8h1v1h-1zM1 9h1v1h-1zM10 9h1v1h-1zM1 10h10v1h-10z"/></svg></button>
+          </div>
+        </nav>
+
+        <section class="editor-panel panel-card">
+          <div class="document-tabs-shell">
+            <div
+              id="document-tab-list"
+              class="document-tab-list"
+              role="tablist"
+              aria-label="Open pixel art canvases"
+            ></div>
+            <button
+              id="add-document-tab"
+              class="add-document-tab"
+              type="button"
+              title="Open a new blank canvas tab"
+            >
+              + New Tab
+            </button>
+          </div>
+
+          <div class="editor-topbar">
+            <div class="status-chip-row">
+              <span id="grid-status" class="status-chip">16 x 16</span>
+              <span id="tool-status" class="status-chip">Brush</span>
+              <span id="pointer-status" class="status-chip">Cell --</span>
+            </div>
+            <p id="status-message" class="status-message">
+              Ready to paint.
+            </p>
+          </div>
+
+          <div class="canvas-wrap">
+            <canvas
+              id="pixel-canvas"
+              width="352"
+              height="352"
+              aria-label="Pixel art canvas"
+            ></canvas>
+          </div>
+        </section>
+
         <aside class="sidebar">
+          <section class="panel-card">
+            <div class="panel-heading">
+              <div>
+                <p class="panel-kicker">Color</p>
+                <h2>Picker & Palette</h2>
+              </div>
+            </div>
+
+            <div class="selected-color-card">
+              <div>
+                <p class="mini-label">Current</p>
+                <strong id="selected-color-label">#ff6f91</strong>
+              </div>
+              <div id="selected-color-chip" class="selected-color-chip"></div>
+            </div>
+
+            <label class="field">
+              <span>Color Wheel</span>
+              <input id="color-picker" type="color" value="#ff6f91" />
+            </label>
+
+            <label class="field">
+              <span>Hex Code</span>
+              <div class="inline-row">
+                <input
+                  id="hex-input"
+                  type="text"
+                  value="#ff6f91"
+                  spellcheck="false"
+                  placeholder="#ff6f91"
+                  maxlength="7"
+                />
+                <button id="apply-hex" class="pill-button pill-button-strong">
+                  Use
+                </button>
+              </div>
+            </label>
+
+            <div class="inline-row">
+              <button id="add-palette" class="pill-button pill-button-strong">
+                Save Color
+              </button>
+              <button id="use-transparent" class="pill-button">Transparent</button>
+            </div>
+
+            <div id="palette-swatches" class="palette-swatches" aria-label="Saved palette"></div>
+
+            <p class="helper-text">
+              Click a swatch to reuse it. Double click a saved swatch to remove
+              it.
+            </p>
+          </section>
+
+          <section class="panel-card">
+            <div class="panel-heading">
+              <div>
+                <p class="panel-kicker">Layers</p>
+                <h2>Layer Stack</h2>
+              </div>
+            </div>
+
+            <div id="layer-list" class="layer-list" aria-label="Layers, top first"></div>
+
+            <div class="tool-grid">
+              <button id="add-layer" class="tool-button">Add Layer</button>
+              <button id="delete-layer" class="tool-button">Delete Layer</button>
+              <button id="layer-up" class="tool-button">Move Up</button>
+              <button id="layer-down" class="tool-button">Move Down</button>
+            </div>
+          </section>
+
           <section class="panel-card">
             <div class="panel-heading">
               <div>
@@ -92,54 +219,6 @@
               </div>
             </label>
 
-            <p class="helper-text">
-              Resizing keeps whatever still fits in the top-left of the new
-              grid.
-            </p>
-          </section>
-
-          <section class="panel-card">
-            <div class="panel-heading">
-              <div>
-                <p class="panel-kicker">Tools</p>
-                <h2>Paint Controls</h2>
-              </div>
-            </div>
-
-            <div class="tool-grid" id="tool-buttons" role="group" aria-label="Drawing tools">
-              <button class="tool-button is-active" data-tool="brush">Brush</button>
-              <button class="tool-button" data-tool="eraser">Eraser</button>
-              <button class="tool-button" data-tool="eyedropper">Eyedropper</button>
-              <button class="tool-button" data-tool="select">Select</button>
-              <button class="tool-button" data-tool="fill" aria-keyshortcuts="G">Fill (G)</button>
-              <button class="tool-button" data-tool="line" aria-keyshortcuts="L">Line (L)</button>
-              <button class="tool-button" data-tool="rectangle" aria-keyshortcuts="U">Rectangle (U)</button>
-            </div>
-
-            <div class="tool-grid" role="group" aria-label="History controls">
-              <button id="undo-button" class="tool-button">Undo</button>
-              <button id="redo-button" class="tool-button">Redo</button>
-            </div>
-
-            <div class="tool-grid" role="group" aria-label="Selection clipboard controls">
-              <button
-                id="copy-selection-button"
-                class="tool-button"
-                aria-keyshortcuts="Control+C Meta+C"
-                disabled
-              >
-                Copy Selection
-              </button>
-              <button
-                id="paste-selection-button"
-                class="tool-button"
-                aria-keyshortcuts="Control+V Meta+V"
-                disabled
-              >
-                Paste Selection
-              </button>
-            </div>
-
             <label class="field">
               <span>Selection Snap Grid</span>
               <select id="snap-size">
@@ -152,7 +231,9 @@
               </select>
             </label>
 
-            <p class="helper-text">
+            <details class="help">
+              <summary>Help</summary>
+              <p class="helper-text">
               Left click and drag paints. Right click erases instantly. Line and
               Rectangle draw when you release; Fill colors a connected area. Select
               lets you box a region and drag it somewhere else. The snap grid
@@ -162,77 +243,11 @@
               click to place it, so the original artwork stays untouched.
               Press Escape to cancel or clear a selection.
             </p>
-          </section>
-
-          <section class="panel-card">
-            <div class="panel-heading">
-              <div>
-                <p class="panel-kicker">Layers</p>
-                <h2>Layer Stack</h2>
-              </div>
-            </div>
-
-            <div id="layer-list" class="layer-list" aria-label="Layers, top first"></div>
-
-            <div class="tool-grid">
-              <button id="add-layer" class="tool-button">Add Layer</button>
-              <button id="delete-layer" class="tool-button">Delete Layer</button>
-              <button id="layer-up" class="tool-button">Move Up</button>
-              <button id="layer-down" class="tool-button">Move Down</button>
-            </div>
-          </section>
-
-          <section class="panel-card">
-            <div class="panel-heading">
-              <div>
-                <p class="panel-kicker">Color</p>
-                <h2>Picker & Palette</h2>
-              </div>
-            </div>
-
-            <div class="selected-color-card">
-              <div>
-                <p class="mini-label">Current</p>
-                <strong id="selected-color-label">#ff6f91</strong>
-              </div>
-              <div id="selected-color-chip" class="selected-color-chip"></div>
-            </div>
-
-            <label class="field">
-              <span>Color Wheel</span>
-              <input id="color-picker" type="color" value="#ff6f91" />
-            </label>
-
-            <label class="field">
-              <span>Hex Code</span>
-              <div class="inline-row">
-                <input
-                  id="hex-input"
-                  type="text"
-                  value="#ff6f91"
-                  spellcheck="false"
-                  placeholder="#ff6f91"
-                  maxlength="7"
-                />
-                <button id="apply-hex" class="pill-button pill-button-strong">
-                  Use
-                </button>
-              </div>
-            </label>
-
-            <div class="inline-row">
-              <button id="add-palette" class="pill-button pill-button-strong">
-                Save Color
-              </button>
-              <button id="use-transparent" class="pill-button">Transparent</button>
-            </div>
-
-            <div id="palette-swatches" class="palette-swatches" aria-label="Saved palette"></div>
-
-            <p class="helper-text">
-              Click a swatch to reuse it. Double click a saved swatch to remove
-              it.
+              <p class="helper-text">
+              Resizing keeps whatever still fits in the top-left of the new
+              grid.
             </p>
+            </details>
           </section>
 
           <section class="panel-card">
@@ -299,52 +314,6 @@
             </p>
           </section>
         </aside>
-
-        <section class="editor-panel panel-card">
-          <div class="document-tabs-shell">
-            <div
-              id="document-tab-list"
-              class="document-tab-list"
-              role="tablist"
-              aria-label="Open pixel art canvases"
-            ></div>
-            <button
-              id="add-document-tab"
-              class="add-document-tab"
-              type="button"
-              title="Open a new blank canvas tab"
-            >
-              + New Tab
-            </button>
-          </div>
-
-          <div class="editor-topbar">
-            <div class="status-chip-row">
-              <span id="grid-status" class="status-chip">16 x 16</span>
-              <span id="tool-status" class="status-chip">Brush</span>
-              <span id="pointer-status" class="status-chip">Cell --</span>
-            </div>
-            <p id="status-message" class="status-message">
-              Ready to paint.
-            </p>
-          </div>
-
-          <div class="canvas-wrap">
-            <canvas
-              id="pixel-canvas"
-              width="352"
-              height="352"
-              aria-label="Pixel art canvas"
-            ></canvas>
-          </div>
-
-          <div class="editor-footer">
-            <p>
-              Empty cells stay transparent. Use the eyedropper to pull a color
-              from the grid, or the eraser to punch holes back through it.
-            </p>
-          </div>
-        </section>
       </main>
     </div>
   </body>

@@ -604,3 +604,290 @@ input[type="color"] {
     padding: 14px;
   }
 }
+
+/* Dark, Aseprite-style workspace */
+:root {
+  color-scheme: dark;
+  --panel: #2b2836;
+  --panel-border: #45415a;
+  --ink: #ece9f5;
+  --muted: #a7a2bd;
+  --control: #37334a;
+  --accent: #ff7a59;
+  --checker-a: #ece3d8;
+  --checker-b: #f8f3ec;
+}
+
+body {
+  background: #1b1923;
+}
+
+.app-shell {
+  width: auto;
+  margin: 0;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+
+.panel-card,
+.top-bar {
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  border-radius: 6px;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.top-bar h1,
+.panel-card h2 {
+  font-family: "Pixelify Sans", "Trebuchet MS", sans-serif;
+}
+
+.top-bar h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  color: var(--accent);
+}
+
+.hero-actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  width: auto;
+  gap: 8px;
+}
+
+.workspace {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  gap: 8px;
+  grid-template-columns: 60px minmax(0, 1fr) 300px;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.tool-rail,
+.sidebar {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.panel-card.tool-rail {
+  padding: 6px;
+}
+
+.rail-group {
+  display: grid;
+  gap: 6px;
+  justify-content: center;
+}
+
+.rail-group + .rail-group {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 2px solid var(--panel-border);
+}
+
+.rail-button {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+.rail-button svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar .panel-card {
+  flex: 0 0 auto;
+  padding: 12px;
+}
+
+.panel-kicker {
+  display: none;
+}
+
+.panel-heading {
+  margin-bottom: 10px;
+}
+
+.panel-card h2 {
+  font-size: 1.15rem;
+}
+
+.field span,
+.range-row output,
+.status-chip,
+.status-message,
+.mini-label {
+  color: var(--muted);
+}
+
+.field input,
+.field select,
+.action-button-muted,
+.pill-button,
+.tool-button,
+.status-chip,
+.selected-color-card,
+.document-tab,
+.add-document-tab {
+  background: var(--control);
+  border: 1px solid var(--panel-border);
+  color: var(--ink);
+}
+
+.action-button,
+.pill-button,
+.tool-button,
+.field input,
+.field select,
+.status-chip,
+.selected-color-card,
+.selected-color-chip,
+.swatch-button,
+.document-tab,
+.add-document-tab {
+  border-radius: 4px;
+}
+
+.action-button,
+.pill-button,
+.tool-button {
+  min-height: 36px;
+  box-shadow: none;
+}
+
+.rail-button {
+  min-height: 44px;
+}
+
+.tool-button.is-active,
+.pill-button-strong,
+.document-tab.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #231b1a;
+  box-shadow: none;
+}
+
+.document-tab-button,
+.document-tab-close {
+  color: var(--ink);
+}
+
+.document-tab.is-active .document-tab-button,
+.document-tab.is-active .document-tab-close {
+  color: #231b1a;
+}
+
+.field input[type="range"] {
+  border: 0;
+  background: transparent;
+  accent-color: var(--accent);
+  flex: 1;
+  min-width: 0;
+}
+
+.swatch-button {
+  border-color: var(--panel-border);
+}
+
+.swatch-button.is-active {
+  outline-color: var(--accent);
+}
+
+.help summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.editor-panel {
+  min-width: 0;
+  min-height: 0;
+  padding: 10px;
+  gap: 8px;
+}
+
+.document-tabs-shell {
+  padding-bottom: 6px;
+  border-bottom-color: var(--panel-border);
+}
+
+.canvas-wrap {
+  display: flex;
+  background: #15131c;
+  border-color: var(--panel-border);
+  border-radius: 4px;
+}
+
+#pixel-canvas {
+  margin: auto;
+  flex: 0 0 auto;
+  border-radius: 0;
+}
+
+@media (max-width: 860px) {
+  .app-shell {
+    height: auto;
+  }
+
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .rail-group {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .editor-panel {
+    min-height: 70vh;
+  }
+}
+
+@font-face {
+  font-family: "Pixelify Sans";
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/pixelify-sans-latin-700-normal.woff2") format("woff2");
+}
+
+/* Show each color solid; the checkerboard is only for transparency. */
+.swatch-button {
+  background: var(--swatch-color);
+}
+
+.selected-color-chip {
+  background:
+    linear-gradient(var(--swatch-color), var(--swatch-color)),
+    repeating-conic-gradient(var(--checker-a) 0 25%, var(--checker-b) 0 50%) 0 0 / 20px 20px;
+}
+
+.palette-swatches {
+  margin: 10px 0;
+}
