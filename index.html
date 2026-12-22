@@ -2,11 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Tiny Tile Studio</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./styles.css?v=20261222d" />
-    <script src="./app.js?v=20261222d" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=20261222e" />
+    <script src="./app.js?v=20261222e" defer></script>
   </head>
   <body>
     <div class="app-shell">
@@ -74,6 +74,7 @@
               <span id="grid-status" class="status-chip">16 x 16</span>
               <span id="tool-status" class="status-chip">Brush</span>
               <span id="pointer-status" class="status-chip">Cell --</span>
+              <button id="fit-canvas" class="status-chip" type="button">Fit</button>
             </div>
             <p id="status-message" class="status-message">
               Ready to paint.
@@ -91,7 +92,7 @@
         </section>
 
         <aside class="sidebar">
-          <section class="panel-card">
+          <section class="panel-card" data-panel="color">
             <div class="panel-heading">
               <div>
                 <p class="panel-kicker">Color</p>
@@ -139,12 +140,12 @@
             <div id="palette-swatches" class="palette-swatches" aria-label="Saved palette"></div>
 
             <p class="helper-text">
-              Click a swatch to reuse it. Double click a saved swatch to remove
+              Click a swatch to reuse it. Double tap or click a saved swatch to remove
               it.
             </p>
           </section>
 
-          <section class="panel-card">
+          <section class="panel-card" data-panel="layers">
             <div class="panel-heading">
               <div>
                 <p class="panel-kicker">Layers</p>
@@ -162,7 +163,7 @@
             </div>
           </section>
 
-          <section class="panel-card">
+          <section class="panel-card" data-panel="canvas">
             <div class="panel-heading">
               <div>
                 <p class="panel-kicker">Canvas</p>
@@ -241,7 +242,8 @@
               and paste with the buttons or Cmd/Ctrl+C and Cmd/Ctrl+V. A
               pasted copy follows the pointer as an outlined preview until you
               click to place it, so the original artwork stays untouched.
-              Press Escape to cancel or clear a selection.
+              Press Escape to cancel or clear a selection. On a touch screen, use two
+              fingers to zoom and move around.
             </p>
               <p class="helper-text">
               Resizing keeps whatever still fits in the top-left of the new
@@ -250,7 +252,7 @@
             </details>
           </section>
 
-          <section class="panel-card">
+          <section class="panel-card" data-panel="export">
             <div class="panel-heading">
               <div>
                 <p class="panel-kicker">Export</p>
@@ -315,6 +317,13 @@
           </section>
         </aside>
       </main>
+
+      <nav class="panel-tabs" aria-label="Menus">
+          <button type="button" class="tool-button" data-open-panel="color" aria-expanded="false">Color</button>
+          <button type="button" class="tool-button" data-open-panel="layers" aria-expanded="false">Layers</button>
+          <button type="button" class="tool-button" data-open-panel="canvas" aria-expanded="false">Canvas</button>
+          <button type="button" class="tool-button" data-open-panel="export" aria-expanded="false">Export</button>
+      </nav>
     </div>
   </body>
 </html>

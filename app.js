@@ -67,6 +67,10 @@ const elements = {
   deleteLayer: document.querySelector("#delete-layer"),
   layerUp: document.querySelector("#layer-up"),
   layerDown: document.querySelector("#layer-down"),
+  canvasWrap: document.querySelector(".canvas-wrap"),
+  fitButton: document.querySelector("#fit-canvas"),
+  panelTabs: [...document.querySelectorAll("[data-open-panel]")],
+  panels: [...document.querySelectorAll("[data-panel]")],
 };
 
 const ctx = elements.canvas.getContext("2d");
@@ -102,6 +106,9 @@ const state = {
   documents: [],
   activeDocumentId: null,
   strokeRecorded: false,
+  strokeFuture: [],
+  drawPointerId: null,
+  fittedKey: null,
   strokeErase: false,
   shapeDraft: null,
   autoSaveFailed: false,
@@ -764,6 +771,154 @@ function moveLayer(direction) {
   finishLayerChange(`Moved ${layer.name} ${direction > 0 ? "up" : "down"}.`);
 }
 
+const touchLayout = window.matchMedia(
+  "(max-width: 860px), (max-height: 500px) and (pointer: coarse)",
+);
+
+function setZoom(zoom) {
+  const next = clamp(Math.floor(zoom), MIN_ZOOM, getMaxInteractiveZoom(state.width, state.height));
+
+  if (next === state.zoom) {
+    return false;
+  }
+
+  state.zoom = next;
+  elements.zoomLevel.value = String(next);
+  elements.zoomValue.textContent = `${next} px`;
+  renderCanvas();
+  return true;
+}
+
+// Makes the whole canvas fit inside the visible editing area.
+function fitCanvas() {
+  const style = window.getComputedStyle(elements.canvasWrap);
+  const width = elements.canvasWrap.clientWidth
+    - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const height = elements.canvasWrap.clientHeight
+    - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+
+  setZoom(Math.min(width / state.width, height / state.height));
+}
+
+function openPanel(name) {
+  elements.panelTabs.forEach((tab) => {
+    const isOpen = tab.dataset.openPanel === name && tab.getAttribute("aria-expanded") !== "true";
+    tab.setAttribute("aria-expanded", String(isOpen));
+  });
+  const open = elements.panelTabs.find((tab) => tab.getAttribute("aria-expanded") === "true");
+  elements.panels.forEach((panel) => {
+    panel.classList.toggle("is-open", panel.dataset.panel === open?.dataset.openPanel);
+  });
+}
+
+// A second finger means pinch or pan, so take back whatever the first one did.
+function cancelStroke() {
+  if (!state.pointerDown) {
+    return;
+  }
+
+  if (state.selectionDrag) {
+    const movedArtwork = state.selectionDrag.committed && !state.selectionDrag.floating;
+    finishSelectionDrag(true);
+
+    if (movedArtwork) {
+      state.history.pop();
+    }
+  }
+
+  state.selectionDraft = null;
+  state.shapeDraft = null;
+
+  if (state.strokeRecorded) {
+    restoreSnapshot(state.history.pop());
+    state.future = state.strokeFuture;
+    state.strokeRecorded = false;
+  }
+
+  state.pointerDown = false;
+  state.lastCellIndex = null;
+  state.drawPointerId = null;
+  renderAll();
+}
+
+function bindTouchGestures() {
+  const touches = new Map();
+  let pinch = null;
+
+  const measure = () => {
+    const [a, b] = [...touches.values()];
+    return {
+      x: (a.x + b.x) / 2,
+      y: (a.y + b.y) / 2,
+      distance: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+    };
+  };
+
+  elements.canvasWrap.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "touch") {
+      return;
+    }
+
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    if (touches.size < 2) {
+      return;
+    }
+
+    event.stopPropagation();
+
+    if (touches.size === 2) {
+      cancelStroke();
+      pinch = { ...measure(), zoom: state.zoom };
+    }
+  }, true);
+
+  elements.canvasWrap.addEventListener("pointermove", (event) => {
+    if (!touches.has(event.pointerId)) {
+      return;
+    }
+
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    if (!pinch) {
+      return;
+    }
+
+    event.stopPropagation();
+
+    if (touches.size < 2) {
+      return;
+    }
+
+    const now = measure();
+    const before = elements.canvas.getBoundingClientRect();
+    const cellX = (pinch.x - before.left) / state.zoom;
+    const cellY = (pinch.y - before.top) / state.zoom;
+    setZoom(pinch.zoom * (now.distance / pinch.distance));
+    const after = elements.canvas.getBoundingClientRect();
+    elements.canvasWrap.scrollLeft += after.left + cellX * state.zoom - now.x;
+    elements.canvasWrap.scrollTop += after.top + cellY * state.zoom - now.y;
+    pinch.x = now.x;
+    pinch.y = now.y;
+  }, true);
+
+  const release = (event) => {
+    if (!touches.delete(event.pointerId) || !pinch) {
+      return;
+    }
+
+    event.stopPropagation();
+
+    if (touches.size === 0) {
+      pinch = null;
+      persistState();
+    }
+  };
+
+  window.addEventListener("pointerup", release, true);
+  window.addEventListener("pointercancel", release, true);
+}
+
 function renderAll() {
   renderDocumentTabs();
   syncInputsFromState();
@@ -776,6 +931,13 @@ function renderAll() {
   elements.redoButton.disabled = state.future.length === 0;
   elements.copySelectionButton.disabled = !state.selection;
   elements.pasteSelectionButton.disabled = !state.selectionClipboard;
+
+  const key = `${state.activeDocumentId} ${state.width}x${state.height}`;
+
+  if (touchLayout.matches && key !== state.fittedKey) {
+    state.fittedKey = key;
+    fitCanvas();
+  }
 }
 
 function serializeDocument(documentState) {
@@ -1368,6 +1530,7 @@ function applyColor(indexes, color) {
     }
 
     if (!state.strokeRecorded) {
+      state.strokeFuture = state.future;
       commitHistorySnapshot();
       state.strokeRecorded = true;
     }
@@ -1409,8 +1572,13 @@ function handleSelectionStart(event, cellIndex) {
 
   const { x, y } = getCoordinates(cellIndex);
   state.pointerDown = true;
+  state.drawPointerId = event.pointerId;
   state.lastCellIndex = cellIndex;
   elements.canvas.setPointerCapture(event.pointerId);
+
+  if (event.pointerType === "touch" && state.selection?.floating && !isPointInsideSelection(x, y)) {
+    Object.assign(state.selection, snapSelectionTarget(x, y, state.selection));
+  }
 
   if (state.selection && isPointInsideSelection(x, y)) {
     state.selectionDraft = null;
@@ -1595,6 +1763,7 @@ function handlePaintStart(event) {
   }
 
   state.pointerDown = true;
+  state.drawPointerId = event.pointerId;
   state.lastCellIndex = cellIndex;
   state.strokeRecorded = false;
   elements.canvas.setPointerCapture(event.pointerId);
@@ -1615,6 +1784,10 @@ function handlePaintStart(event) {
 }
 
 function handlePaintMove(event) {
+  if (state.pointerDown && event.pointerId !== state.drawPointerId) {
+    return;
+  }
+
   const cellIndex = getCanvasCell(event);
   state.hoverCell = cellIndex;
   renderPointerStatus();
@@ -1669,6 +1842,10 @@ function handlePaintMove(event) {
 }
 
 function handlePaintEnd(event) {
+  if (state.pointerDown && event.pointerId !== state.drawPointerId) {
+    return;
+  }
+
   if (state.shapeDraft) {
     applyColor(getShapeCells(state.shapeDraft), state.strokeErase ? null : state.selectedColor);
     state.shapeDraft = null;
@@ -2256,6 +2433,17 @@ function bindEvents() {
   elements.deleteLayer.addEventListener("click", deleteLayer);
   elements.layerUp.addEventListener("click", () => moveLayer(1));
   elements.layerDown.addEventListener("click", () => moveLayer(-1));
+
+  bindTouchGestures();
+  elements.fitButton.addEventListener("click", () => {
+    fitCanvas();
+    persistState();
+  });
+  elements.panelTabs.forEach((tab) => {
+    tab.addEventListener("click", () => openPanel(tab.dataset.openPanel));
+  });
+  elements.canvas.addEventListener("pointerdown", () => openPanel(null));
+  window.addEventListener("orientationchange", () => window.setTimeout(fitCanvas, 250));
 
   elements.applyGrid.addEventListener("click", () => {
     const width = clamp(Number(elements.gridWidth.value) || state.width, 1, MAX_GRID_SIZE);
