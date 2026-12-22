@@ -6,6 +6,7 @@ const MAX_ZOOM = 36;
 const MAX_PREVIEW_SIZE = 1000;
 const MAX_INTERACTIVE_PREVIEW_SIZE = 4096;
 const HISTORY_LIMIT = 80;
+const MAX_LAYERS = 16;
 const SNAP_SIZES = [1, 2, 4, 8, 16, 32];
 const DEFAULT_PALETTE = [
   "#ff6f91",
@@ -61,6 +62,11 @@ const elements = {
   presetButtons: [...document.querySelectorAll("[data-preset-size]")],
   documentTabList: document.querySelector("#document-tab-list"),
   addDocumentTab: document.querySelector("#add-document-tab"),
+  layerList: document.querySelector("#layer-list"),
+  addLayer: document.querySelector("#add-layer"),
+  deleteLayer: document.querySelector("#delete-layer"),
+  layerUp: document.querySelector("#layer-up"),
+  layerDown: document.querySelector("#layer-down"),
 };
 
 const ctx = elements.canvas.getContext("2d");
@@ -74,7 +80,15 @@ const state = {
   tool: "brush",
   selectedColor: "#ff6f91",
   palette: [...DEFAULT_PALETTE],
-  cells: Array(16 * 16).fill(null),
+  // Ordered bottom to top. state.cells always refers to the active layer.
+  layers: [],
+  activeLayer: 0,
+  get cells() {
+    return this.layers[this.activeLayer].cells;
+  },
+  set cells(value) {
+    this.layers[this.activeLayer].cells = value;
+  },
   history: [],
   future: [],
   pointerDown: false,
@@ -171,6 +185,52 @@ function createEmptyCells(width, height) {
   return Array(width * height).fill(null);
 }
 
+function createLayer(cells, name = "Layer 1", visible = true) {
+  return { id: createDocumentId(), name, visible, cells };
+}
+
+function copyLayers(layers) {
+  return layers.map((layer) => ({ ...layer, cells: layer.cells.slice() }));
+}
+
+// Flattens the visible layers, with higher layers covering lower ones.
+function getCompositeCells() {
+  const composite = createEmptyCells(state.width, state.height);
+
+  state.layers.forEach((layer) => {
+    if (!layer.visible) {
+      return;
+    }
+
+    layer.cells.forEach((color, index) => {
+      if (color) {
+        composite[index] = color;
+      }
+    });
+  });
+
+  return composite;
+}
+
+// Reads saved layers, or the single "cells" list used by older saves.
+function readLayers(data, width, height) {
+  const saved = Array.isArray(data.layers) && data.layers.length > 0
+    ? data.layers.slice(0, MAX_LAYERS)
+    : [{ cells: data.cells }];
+
+  return saved.map((layer, position) => {
+    const source = Array.isArray(layer?.cells) ? layer.cells : [];
+    const cells = createEmptyCells(width, height).map(
+      (_, index) => normalizeHex(source[index] || "") || null,
+    );
+    const name = typeof layer?.name === "string" && layer.name
+      ? layer.name
+      : `Layer ${position + 1}`;
+
+    return createLayer(cells, name, layer?.visible !== false);
+  });
+}
+
 function getIndex(x, y, width = state.width) {
   return y * width + x;
 }
@@ -192,14 +252,21 @@ function snapshotState() {
   return {
     width: state.width,
     height: state.height,
-    cells: state.cells.slice(),
+    layers: copyLayers(state.layers),
+    activeLayer: state.activeLayer,
   };
 }
 
 function restoreSnapshot(snapshot) {
   state.width = snapshot.width;
   state.height = snapshot.height;
-  state.cells = snapshot.cells.slice();
+  // Showing or hiding a layer is not an undo step, so keep the current setting.
+  const visibility = new Map(state.layers.map((layer) => [layer.id, layer.visible]));
+  state.layers = copyLayers(snapshot.layers);
+  state.layers.forEach((layer) => {
+    layer.visible = visibility.get(layer.id) ?? layer.visible;
+  });
+  state.activeLayer = snapshot.activeLayer;
   state.pointerDown = false;
   state.lastCellIndex = null;
   state.hoverCell = null;
@@ -331,17 +398,15 @@ function renderCanvas() {
   ctx.clearRect(0, 0, elements.canvas.width, elements.canvas.height);
   drawCheckerboard(ctx, elements.canvas.width, elements.canvas.height, Math.max(6, Math.floor(state.zoom / 2)));
 
-  for (let index = 0; index < state.cells.length; index += 1) {
-    const color = state.cells[index];
-
+  getCompositeCells().forEach((color, index) => {
     if (!color) {
-      continue;
+      return;
     }
 
     const { x, y } = getCoordinates(index);
     ctx.fillStyle = color;
     ctx.fillRect(x * state.zoom, y * state.zoom, state.zoom, state.zoom);
-  }
+  });
 
   if (state.selectionDrag && (state.selectionDrag.committed || state.selectionDrag.floating)) {
     drawSelectionCells(ctx, state.selectionDrag, state.selectionDrag.targetX, state.selectionDrag.targetY, 0.9);
@@ -497,7 +562,8 @@ function captureCurrentDocument(id = createDocumentId()) {
     tool: state.tool,
     selectedColor: state.selectedColor,
     palette: state.palette,
-    cells: state.cells,
+    layers: state.layers,
+    activeLayer: state.activeLayer,
     history: state.history,
     future: state.future,
     fileName: state.fileName,
@@ -525,7 +591,8 @@ function loadDocument(documentState) {
   state.tool = documentState.tool;
   state.selectedColor = documentState.selectedColor;
   state.palette = documentState.palette;
-  state.cells = documentState.cells;
+  state.layers = documentState.layers;
+  state.activeLayer = documentState.activeLayer;
   state.history = documentState.history;
   state.future = documentState.future;
   state.fileName = documentState.fileName;
@@ -559,7 +626,8 @@ function createBlankDocument() {
     tool: "brush",
     selectedColor: state.selectedColor,
     palette: state.palette.slice(),
-    cells: createEmptyCells(16, 16),
+    layers: [createLayer(createEmptyCells(16, 16))],
+    activeLayer: 0,
     history: [],
     future: [],
     fileName: getNextDocumentFileName(),
@@ -601,11 +669,107 @@ function renderDocumentTabs() {
   });
 }
 
+function renderLayers() {
+  elements.layerList.innerHTML = "";
+
+  // Listed top layer first, like Aseprite's timeline.
+  for (let index = state.layers.length - 1; index >= 0; index -= 1) {
+    const layer = state.layers[index];
+    const row = document.createElement("div");
+    const eye = document.createElement("button");
+    const name = document.createElement("button");
+
+    row.className = "layer-row";
+
+    eye.type = "button";
+    eye.className = "tool-button layer-eye";
+    eye.textContent = layer.visible ? "Shown" : "Hidden";
+    eye.setAttribute("aria-label", `${layer.visible ? "Hide" : "Show"} ${layer.name}`);
+    eye.addEventListener("click", () => toggleLayer(index));
+
+    name.type = "button";
+    name.className = `tool-button layer-name${index === state.activeLayer ? " is-active" : ""}`;
+    name.textContent = layer.name;
+    name.setAttribute("aria-pressed", String(index === state.activeLayer));
+    name.addEventListener("click", () => selectLayer(index));
+
+    row.append(eye, name);
+    elements.layerList.append(row);
+  }
+
+  elements.addLayer.disabled = state.layers.length >= MAX_LAYERS;
+  elements.deleteLayer.disabled = state.layers.length === 1;
+  elements.layerUp.disabled = state.activeLayer === state.layers.length - 1;
+  elements.layerDown.disabled = state.activeLayer === 0;
+}
+
+function finishLayerChange(message) {
+  clearSelection();
+  persistState();
+  renderAll();
+  setStatus(message);
+}
+
+function selectLayer(index) {
+  state.activeLayer = index;
+  finishLayerChange(`Drawing on ${state.layers[index].name}.`);
+}
+
+function toggleLayer(index) {
+  const layer = state.layers[index];
+  layer.visible = !layer.visible;
+  finishLayerChange(`${layer.name} is ${layer.visible ? "shown" : "hidden"}.`);
+}
+
+function addLayer() {
+  if (state.layers.length >= MAX_LAYERS) {
+    return;
+  }
+
+  let number = state.layers.length + 1;
+
+  while (state.layers.some((layer) => layer.name === `Layer ${number}`)) {
+    number += 1;
+  }
+
+  commitHistorySnapshot();
+  const layer = createLayer(createEmptyCells(state.width, state.height), `Layer ${number}`);
+  state.layers.splice(state.activeLayer + 1, 0, layer);
+  state.activeLayer += 1;
+  finishLayerChange(`Added ${layer.name}.`);
+}
+
+function deleteLayer() {
+  if (state.layers.length === 1) {
+    return;
+  }
+
+  commitHistorySnapshot();
+  const [removed] = state.layers.splice(state.activeLayer, 1);
+  state.activeLayer = Math.max(0, state.activeLayer - 1);
+  finishLayerChange(`Deleted ${removed.name}. Undo brings it back.`);
+}
+
+function moveLayer(direction) {
+  const target = state.activeLayer + direction;
+
+  if (target < 0 || target >= state.layers.length) {
+    return;
+  }
+
+  commitHistorySnapshot();
+  const [layer] = state.layers.splice(state.activeLayer, 1);
+  state.layers.splice(target, 0, layer);
+  state.activeLayer = target;
+  finishLayerChange(`Moved ${layer.name} ${direction > 0 ? "up" : "down"}.`);
+}
+
 function renderAll() {
   renderDocumentTabs();
   syncInputsFromState();
   renderSelectedColor();
   renderPalette();
+  renderLayers();
   renderPointerStatus();
   renderCanvas();
   elements.undoButton.disabled = state.history.length === 0;
@@ -625,7 +789,8 @@ function serializeDocument(documentState) {
     tool: documentState.tool,
     selectedColor: documentState.selectedColor,
     palette: documentState.palette,
-    cells: documentState.cells,
+    layers: documentState.layers,
+    activeLayer: documentState.activeLayer,
     fileName: documentState.fileName,
   };
 }
@@ -656,9 +821,7 @@ function normalizeStoredDocument(documentData, fallbackFileName) {
     throw new Error(gridLimitMessage(width, height));
   }
 
-  const storedCells = Array.isArray(documentData.cells)
-    ? documentData.cells.slice(0, width * height)
-    : [];
+  const layers = readLayers(documentData, width, height);
   const storedPalette = Array.isArray(documentData.palette)
     ? [...new Set(documentData.palette
         .map((item) => normalizeHex(item || ""))
@@ -682,10 +845,8 @@ function normalizeStoredDocument(documentData, fallbackFileName) {
       ...DEFAULT_PALETTE,
       ...storedPalette.filter((color) => !DEFAULT_PALETTE.includes(color)),
     ],
-    cells: createEmptyCells(width, height).map((_, index) => {
-      const value = storedCells[index];
-      return normalizeHex(value || "") || null;
-    }),
+    layers,
+    activeLayer: clamp(Math.trunc(Number(documentData.activeLayer)) || 0, 0, layers.length - 1),
     history: [],
     future: [],
     fileName: sanitizeFileName(documentData.fileName || fallbackFileName),
@@ -966,6 +1127,11 @@ function pasteSelection() {
     return;
   }
 
+  if (!state.layers[state.activeLayer].visible) {
+    setStatus("This layer is hidden. Show it to paste on it.");
+    return;
+  }
+
   if (clipboard.width > state.width || clipboard.height > state.height) {
     setStatus(`The copied ${clipboard.width} x ${clipboard.height} block does not fit on this canvas.`);
     return;
@@ -1015,18 +1181,21 @@ function applyGridResize(width, height) {
   }
 
   commitHistorySnapshot();
-  const nextCells = createEmptyCells(nextWidth, nextHeight);
+  state.layers.forEach((layer) => {
+    const nextCells = createEmptyCells(nextWidth, nextHeight);
 
-  for (let y = 0; y < Math.min(state.height, nextHeight); y += 1) {
-    for (let x = 0; x < Math.min(state.width, nextWidth); x += 1) {
-      nextCells[getIndex(x, y, nextWidth)] = state.cells[getIndex(x, y, state.width)];
+    for (let y = 0; y < Math.min(state.height, nextHeight); y += 1) {
+      for (let x = 0; x < Math.min(state.width, nextWidth); x += 1) {
+        nextCells[getIndex(x, y, nextWidth)] = layer.cells[getIndex(x, y, state.width)];
+      }
     }
-  }
+
+    layer.cells = nextCells;
+  });
 
   state.width = nextWidth;
   state.height = nextHeight;
   state.zoom = getSafeZoom(nextWidth, nextHeight, state.zoom);
-  state.cells = nextCells;
   state.hoverCell = null;
   clearSelection();
   persistState();
@@ -1085,7 +1254,7 @@ function writeCell(index, color) {
 }
 
 function sampleCell(index) {
-  const color = state.cells[index];
+  const color = getCompositeCells()[index];
 
   if (!color) {
     state.tool = "eraser";
@@ -1406,7 +1575,7 @@ function handlePaintStart(event) {
 
   state.strokeErase = event.button === 2;
 
-  if (state.tool === "select") {
+  if (state.tool === "select" && state.layers[state.activeLayer].visible) {
     if (!state.strokeErase) {
       handleSelectionStart(event, cellIndex);
       return;
@@ -1417,6 +1586,11 @@ function handlePaintStart(event) {
 
   if (state.tool === "eyedropper" && !state.strokeErase) {
     sampleCell(cellIndex);
+    return;
+  }
+
+  if (!state.layers[state.activeLayer].visible) {
+    setStatus("This layer is hidden. Show it to draw on it.");
     return;
   }
 
@@ -1582,8 +1756,10 @@ function buildRasterCanvas(format) {
     exportContext.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
   }
 
-  for (let index = 0; index < state.cells.length; index += 1) {
-    const color = state.cells[index];
+  const composite = getCompositeCells();
+
+  for (let index = 0; index < composite.length; index += 1) {
+    const color = composite[index];
 
     if (!color) {
       continue;
@@ -1632,7 +1808,7 @@ function exportSvg() {
     parts.push(`<rect width="${state.width}" height="${state.height}" fill="${backgroundColor}" />`);
   }
 
-  state.cells.forEach((color, index) => {
+  getCompositeCells().forEach((color, index) => {
     if (!color) {
       return;
     }
@@ -1658,7 +1834,8 @@ function exportProject() {
     selectedColor: state.selectedColor,
     palette: state.palette,
     fileName: state.fileName,
-    cells: state.cells,
+    layers: state.layers,
+    activeLayer: state.activeLayer,
   };
 
   downloadBlob(
@@ -1757,7 +1934,8 @@ async function importPng(file) {
     state.height = height;
     state.zoom = getSafeZoom(width, height, state.zoom);
     state.snapSize = inferPngSnapSize(width, height);
-    state.cells = nextCells;
+    state.layers = [createLayer(nextCells)];
+    state.activeLayer = 0;
     state.fileName = sanitizeFileName(file.name.replace(/\.png$/i, ""));
     state.hoverCell = null;
     clearSelection();
@@ -1801,12 +1979,7 @@ function importProject(file) {
         return;
       }
 
-      const nextCells = createEmptyCells(width, height);
-
-      nextCells.forEach((_, index) => {
-        const value = Array.isArray(parsed.cells) ? parsed.cells[index] : null;
-        nextCells[index] = normalizeHex(value || "") || null;
-      });
+      const layers = readLayers(parsed, width, height);
 
       state.width = width;
       state.height = height;
@@ -1824,7 +1997,8 @@ function importProject(file) {
             .filter((color) => color && !DEFAULT_PALETTE.includes(color))]
         : [...DEFAULT_PALETTE];
       state.fileName = sanitizeFileName(parsed.fileName || state.fileName);
-      state.cells = nextCells;
+      state.layers = layers;
+      state.activeLayer = clamp(Math.trunc(Number(parsed.activeLayer)) || 0, 0, layers.length - 1);
       state.history = [];
       state.future = [];
       state.hoverCell = null;
@@ -1929,7 +2103,9 @@ function clearGrid() {
   }
 
   commitHistorySnapshot();
-  state.cells = createEmptyCells(state.width, state.height);
+  state.layers.forEach((layer) => {
+    layer.cells = createEmptyCells(state.width, state.height);
+  });
   clearSelection();
   persistState();
   renderAll();
@@ -1951,7 +2127,8 @@ function resetProject() {
   state.tool = "brush";
   state.selectedColor = "#ff6f91";
   state.palette = [...DEFAULT_PALETTE];
-  state.cells = createEmptyCells(16, 16);
+  state.layers = [createLayer(createEmptyCells(16, 16))];
+  state.activeLayer = 0;
   state.history = [];
   state.future = [];
   state.hoverCell = null;
@@ -2074,6 +2251,11 @@ function bindEvents() {
       nextTabButton?.focus();
     });
   });
+
+  elements.addLayer.addEventListener("click", addLayer);
+  elements.deleteLayer.addEventListener("click", deleteLayer);
+  elements.layerUp.addEventListener("click", () => moveLayer(1));
+  elements.layerDown.addEventListener("click", () => moveLayer(-1));
 
   elements.applyGrid.addEventListener("click", () => {
     const width = clamp(Number(elements.gridWidth.value) || state.width, 1, MAX_GRID_SIZE);
@@ -2268,6 +2450,7 @@ function bindEvents() {
   });
 }
 
+state.layers = [createLayer(createEmptyCells(state.width, state.height))];
 restoreState();
 bindEvents();
 renderAll();

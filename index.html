@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tiny Tile Studio</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./styles.css?v=20261222b" />
-    <script src="./app.js?v=20261222b" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=20261222c" />
+    <script src="./app.js?v=20261222c" defer></script>
   </head>
   <body>
     <div class="app-shell">
@@ -162,6 +162,24 @@
               click to place it, so the original artwork stays untouched.
               Press Escape to cancel or clear a selection.
             </p>
+          </section>
+
+          <section class="panel-card">
+            <div class="panel-heading">
+              <div>
+                <p class="panel-kicker">Layers</p>
+                <h2>Layer Stack</h2>
+              </div>
+            </div>
+
+            <div id="layer-list" class="layer-list" aria-label="Layers, top first"></div>
+
+            <div class="tool-grid">
+              <button id="add-layer" class="tool-button">Add Layer</button>
+              <button id="delete-layer" class="tool-button">Delete Layer</button>
+              <button id="layer-up" class="tool-button">Move Up</button>
+              <button id="layer-down" class="tool-button">Move Down</button>
+            </div>
           </section>
 
           <section class="panel-card">

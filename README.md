@@ -7,6 +7,7 @@ Create pixel art right in your browser. No installation or account needed.
 ## Features
 
 - **Paint and refine:** brush, eraser, fill, line, rectangle, eyedropper, undo, and redo.
+- **Layers:** add, delete, hide, and reorder layers. Image exports include the visible layers; project files keep them all.
 - **Choose your colors:** color picker, hex codes, and saved swatches.
 - **Arrange artwork:** select, move, copy, and paste regions, with optional snapping to 2, 4, 8, 16, or 32 px grids. Pasted artwork previews under the pointer until you click to place it.
 - **Work across tabs:** keep multiple canvases open and use the shared selection clipboard to copy and paste artwork between them.
