@@ -87,6 +87,9 @@ const state = {
   fileName: "tiny-tile-art",
   documents: [],
   activeDocumentId: null,
+  strokeRecorded: false,
+  strokeErase: false,
+  autoSaveFailed: false,
 };
 
 function clamp(value, min, max) {
@@ -179,7 +182,9 @@ function getCoordinates(index, width = state.width) {
 }
 
 function setStatus(message) {
-  elements.statusMessage.textContent = message;
+  elements.statusMessage.textContent = state.autoSaveFailed
+    ? `${message} Auto-save failed (too large for this browser). Export a Project file to keep your work.`
+    : message;
 }
 
 function snapshotState() {
@@ -606,8 +611,11 @@ function persistState() {
 
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    state.autoSaveFailed = false;
   } catch (error) {
     console.warn("Unable to persist project locally", error);
+    state.autoSaveFailed = true;
+    setStatus("Warning.");
   }
 }
 
@@ -971,6 +979,12 @@ function applyGridResize(width, height) {
     return;
   }
 
+  if (nextWidth === state.width && nextHeight === state.height) {
+    syncInputsFromState();
+    return;
+  }
+
+  commitHistorySnapshot();
   const nextCells = createEmptyCells(nextWidth, nextHeight);
 
   for (let y = 0; y < Math.min(state.height, nextHeight); y += 1) {
@@ -1048,13 +1062,52 @@ function sampleCell(index) {
   setStatus(`Picked ${color.toUpperCase()} from the grid.`);
 }
 
-function paintCell(index, forceErase = false) {
+// Paints every cell on the line between two cells so fast drags leave no gaps.
+function paintLine(fromIndex, toIndex, forceErase = false) {
   const color = forceErase || state.tool === "eraser" ? null : state.selectedColor;
-  const changed = writeCell(index, color);
+  const from = getCoordinates(fromIndex);
+  const to = getCoordinates(toIndex);
+  const dx = Math.abs(to.x - from.x);
+  const dy = -Math.abs(to.y - from.y);
+  const stepX = from.x < to.x ? 1 : -1;
+  const stepY = from.y < to.y ? 1 : -1;
+  let error = dx + dy;
+  let { x, y } = from;
+  let changed = false;
+
+  while (true) {
+    const index = getIndex(x, y);
+
+    if (state.cells[index] !== color) {
+      // One undo step per stroke, and only if the stroke changes something.
+      if (!state.strokeRecorded) {
+        commitHistorySnapshot();
+        state.strokeRecorded = true;
+      }
+
+      writeCell(index, color);
+      changed = true;
+    }
+
+    if (x === to.x && y === to.y) {
+      break;
+    }
+
+    const doubled = 2 * error;
+
+    if (doubled >= dy) {
+      error += dy;
+      x += stepX;
+    }
+
+    if (doubled <= dx) {
+      error += dx;
+      y += stepY;
+    }
+  }
 
   if (changed) {
     renderCanvas();
-    persistState();
   }
 }
 
@@ -1238,33 +1291,32 @@ function finishSelectionDraft() {
 function handlePaintStart(event) {
   const cellIndex = getCanvasCell(event);
 
-  if (cellIndex === null) {
+  // Only the left and right buttons draw.
+  if (cellIndex === null || (event.button !== 0 && event.button !== 2)) {
     return;
   }
 
+  state.strokeErase = event.button === 2;
+
   if (state.tool === "select") {
-    handleSelectionStart(event, cellIndex);
+    if (!state.strokeErase) {
+      handleSelectionStart(event, cellIndex);
+      return;
+    }
+
+    clearSelection();
+  }
+
+  if (state.tool === "eyedropper" && !state.strokeErase) {
+    sampleCell(cellIndex);
     return;
   }
 
   state.pointerDown = true;
   state.lastCellIndex = cellIndex;
+  state.strokeRecorded = false;
   elements.canvas.setPointerCapture(event.pointerId);
-
-  if (event.button === 2) {
-    commitHistorySnapshot();
-    paintCell(cellIndex, true);
-    return;
-  }
-
-  if (state.tool === "eyedropper") {
-    sampleCell(cellIndex);
-    state.pointerDown = false;
-    return;
-  }
-
-  commitHistorySnapshot();
-  paintCell(cellIndex);
+  paintLine(cellIndex, cellIndex, state.strokeErase);
 }
 
 function handlePaintMove(event) {
@@ -1272,7 +1324,7 @@ function handlePaintMove(event) {
   state.hoverCell = cellIndex;
   renderPointerStatus();
 
-  if (state.tool === "select") {
+  if (state.tool === "select" && !(state.pointerDown && state.strokeErase)) {
     if (!state.pointerDown) {
       if (state.selection?.floating && cellIndex !== null) {
         const { x, y } = getCoordinates(cellIndex);
@@ -1304,9 +1356,9 @@ function handlePaintMove(event) {
     return;
   }
 
+  const previousIndex = state.lastCellIndex;
   state.lastCellIndex = cellIndex;
-  const forceErase = event.buttons === 2;
-  paintCell(cellIndex, forceErase);
+  paintLine(previousIndex, cellIndex, state.strokeErase);
 }
 
 function handlePaintEnd(event) {
@@ -1316,6 +1368,12 @@ function handlePaintEnd(event) {
     } else if (state.selectionDrag) {
       finishSelectionDrag();
     }
+  }
+
+  if (state.pointerDown && state.strokeRecorded) {
+    state.strokeRecorded = false;
+    persistState();
+    renderAll();
   }
 
   state.pointerDown = false;
@@ -1880,7 +1938,6 @@ function bindEvents() {
   elements.applyGrid.addEventListener("click", () => {
     const width = clamp(Number(elements.gridWidth.value) || state.width, 1, MAX_GRID_SIZE);
     const height = clamp(Number(elements.gridHeight.value) || state.height, 1, MAX_GRID_SIZE);
-    commitHistorySnapshot();
     applyGridResize(width, height);
   });
 
@@ -1974,7 +2031,6 @@ function bindEvents() {
   elements.presetButtons.forEach((button) => {
     button.addEventListener("click", () => {
       const size = clamp(Number(button.dataset.presetSize) || 16, 1, MAX_GRID_SIZE);
-      commitHistorySnapshot();
       applyGridResize(size, size);
     });
   });
@@ -1994,6 +2050,13 @@ function bindEvents() {
 
   window.addEventListener("keydown", (event) => {
     const metaOrCtrl = event.metaKey || event.ctrlKey;
+    const isTyping = event.target instanceof HTMLInputElement
+      && ["text", "number"].includes(event.target.type);
+
+    // Leave the browser's own undo, copy and paste alone inside text fields.
+    if (isTyping && metaOrCtrl) {
+      return;
+    }
 
     if (metaOrCtrl && event.key.toLowerCase() === "z" && event.shiftKey) {
       event.preventDefault();
@@ -2027,7 +2090,12 @@ function bindEvents() {
       return;
     }
 
-    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) {
+    if (
+      metaOrCtrl
+      || event.altKey
+      || isTyping
+      || event.target instanceof HTMLSelectElement
+    ) {
       return;
     }
 
