@@ -69,6 +69,8 @@ const elements = {
   layerDown: document.querySelector("#layer-down"),
   canvasWrap: document.querySelector(".canvas-wrap"),
   fitButton: document.querySelector("#fit-canvas"),
+  previewCanvas: document.querySelector("#preview-canvas"),
+  previewButtons: [...document.querySelectorAll("[data-preview-zoom]")],
   panelTabs: [...document.querySelectorAll("[data-open-panel]")],
   panels: [...document.querySelectorAll("[data-panel]")],
 };
@@ -109,6 +111,7 @@ const state = {
   strokeFuture: [],
   drawPointerId: null,
   fittedKey: null,
+  previewZoom: "fit",
   strokeErase: false,
   shapeDraft: null,
   autoSaveFailed: false,
@@ -405,7 +408,8 @@ function renderCanvas() {
   ctx.clearRect(0, 0, elements.canvas.width, elements.canvas.height);
   drawCheckerboard(ctx, elements.canvas.width, elements.canvas.height, Math.max(6, Math.floor(state.zoom / 2)));
 
-  getCompositeCells().forEach((color, index) => {
+  const composite = getCompositeCells();
+  composite.forEach((color, index) => {
     if (!color) {
       return;
     }
@@ -414,6 +418,7 @@ function renderCanvas() {
     ctx.fillStyle = color;
     ctx.fillRect(x * state.zoom, y * state.zoom, state.zoom, state.zoom);
   });
+  renderPreview(composite);
 
   if (state.selectionDrag && (state.selectionDrag.committed || state.selectionDrag.floating)) {
     drawSelectionCells(ctx, state.selectionDrag, state.selectionDrag.targetX, state.selectionDrag.targetY, 0.9);
@@ -917,6 +922,36 @@ function bindTouchGestures() {
 
   window.addEventListener("pointerup", release, true);
   window.addEventListener("pointercancel", release, true);
+}
+
+// The whole picture without grid lines, one canvas pixel per cell.
+function renderPreview(composite) {
+  const canvas = elements.previewCanvas;
+  canvas.width = state.width;
+  canvas.height = state.height;
+  const ctx = canvas.getContext("2d");
+
+  composite.forEach((color, index) => {
+    if (color) {
+      const { x, y } = getCoordinates(index);
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, 1, 1);
+    }
+  });
+
+  canvas.style.width = state.previewZoom === "fit"
+    ? "100%"
+    : `${state.width * Number(state.previewZoom)}px`;
+}
+
+function setPreviewZoom(zoom) {
+  state.previewZoom = zoom;
+  elements.previewButtons.forEach((button) => {
+    const isActive = button.dataset.previewZoom === zoom;
+    button.classList.toggle("is-active", isActive);
+    button.setAttribute("aria-pressed", String(isActive));
+  });
+  renderCanvas();
 }
 
 function renderAll() {
@@ -2435,6 +2470,9 @@ function bindEvents() {
   elements.layerDown.addEventListener("click", () => moveLayer(-1));
 
   bindTouchGestures();
+  elements.previewButtons.forEach((button) => {
+    button.addEventListener("click", () => setPreviewZoom(button.dataset.previewZoom));
+  });
   elements.fitButton.addEventListener("click", () => {
     fitCanvas();
     persistState();

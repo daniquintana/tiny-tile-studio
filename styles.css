@@ -1111,3 +1111,108 @@ button.status-chip {
     max-height: 75%;
   }
 }
+
+/* A one-line message never wraps, so the canvas stays put under the pointer. */
+.editor-topbar {
+  flex-wrap: nowrap;
+}
+
+.status-chip-row {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+}
+
+.status-message {
+  flex: 1;
+  min-width: 0;
+  max-height: none;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.selected-color-card {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+}
+
+.selected-color-card .selected-color-chip {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+}
+
+.selected-color-card strong {
+  flex: 1;
+  text-transform: uppercase;
+}
+
+.selected-color-card input[type="color"] {
+  width: 56px;
+  height: 32px;
+  flex: 0 0 56px;
+  padding: 2px;
+  border: 1px solid var(--panel-border);
+  border-radius: 4px;
+  background: var(--control);
+  cursor: pointer;
+}
+
+.preview {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+  min-width: 0;
+}
+
+.preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.preview-zooms {
+  display: flex;
+  gap: 4px;
+}
+
+.preview-zooms .pill-button {
+  min-height: 28px;
+  padding: 0 8px;
+}
+
+.preview-zooms .is-active {
+  background: var(--accent);
+  color: #231b1a;
+}
+
+.preview-window {
+  display: flex;
+  max-height: 180px;
+  overflow: auto;
+  padding: 6px;
+  background: #15131c;
+  border: 1px solid var(--panel-border);
+  border-radius: 4px;
+}
+
+#preview-canvas {
+  margin: auto;
+  flex: 0 0 auto;
+  max-width: none;
+  height: auto;
+  image-rendering: pixelated;
+  background: repeating-conic-gradient(var(--checker-a) 0 25%, var(--checker-b) 0 50%) 0 0 / 8px 8px;
+}
+
+.inline-row input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+}

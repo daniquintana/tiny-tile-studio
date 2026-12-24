@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Tiny Tile Studio</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./styles.css?v=20261222e" />
-    <script src="./app.js?v=20261222e" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=20261224a" />
+    <script src="./app.js?v=20261224a" defer></script>
   </head>
   <body>
     <div class="app-shell">
@@ -101,17 +101,25 @@
             </div>
 
             <div class="selected-color-card">
-              <div>
-                <p class="mini-label">Current</p>
-                <strong id="selected-color-label">#ff6f91</strong>
-              </div>
               <div id="selected-color-chip" class="selected-color-chip"></div>
+              <strong id="selected-color-label">#ff6f91</strong>
+              <input id="color-picker" type="color" value="#ff6f91" aria-label="Color wheel" title="Color wheel" />
             </div>
 
-            <label class="field">
-              <span>Color Wheel</span>
-              <input id="color-picker" type="color" value="#ff6f91" />
-            </label>
+            <div class="preview">
+              <div class="preview-bar">
+                <span class="preview-title">Preview</span>
+                <div class="preview-zooms" role="group" aria-label="Preview zoom">
+                  <button type="button" class="pill-button is-active" data-preview-zoom="fit" aria-pressed="true">Fit</button>
+                  <button type="button" class="pill-button" data-preview-zoom="1" aria-pressed="false">1x</button>
+                  <button type="button" class="pill-button" data-preview-zoom="2" aria-pressed="false">2x</button>
+                  <button type="button" class="pill-button" data-preview-zoom="4" aria-pressed="false">4x</button>
+                </div>
+              </div>
+              <div class="preview-window">
+                <canvas id="preview-canvas" aria-label="Preview of the whole picture"></canvas>
+              </div>
+            </div>
 
             <label class="field">
               <span>Hex Code</span>
