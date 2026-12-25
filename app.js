@@ -437,6 +437,7 @@ function renderCanvas() {
   });
   renderPreview(composite);
 
+  // Pixels being moved or pasted are not on the layer yet, so both views add them on top.
   if (state.selectionDrag && (state.selectionDrag.committed || state.selectionDrag.floating)) {
     drawSelectionCells(ctx, state.selectionDrag, state.selectionDrag.targetX, state.selectionDrag.targetY, 0.9);
   } else if (state.selection?.floating) {
@@ -972,6 +973,18 @@ function bindTouchGestures() {
 }
 
 // The whole picture without grid lines, one canvas pixel per cell.
+// The piece being moved or waiting to be placed, with where it currently sits.
+function getMovingPiece() {
+  const drag = state.selectionDrag;
+
+  if (drag && (drag.committed || drag.floating)) {
+    return { piece: drag, x: drag.targetX, y: drag.targetY };
+  }
+
+  const selection = state.selection;
+  return selection?.floating ? { piece: selection, x: selection.x, y: selection.y } : null;
+}
+
 function renderPreview(composite) {
   const canvas = elements.previewCanvas;
   canvas.width = state.width;
@@ -985,6 +998,22 @@ function renderPreview(composite) {
       ctx.fillRect(x, y, 1, 1);
     }
   });
+
+  const moving = getMovingPiece();
+
+  if (moving) {
+    moving.piece.cells.forEach((color, index) => {
+      if (color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(
+          moving.x + (index % moving.piece.width),
+          moving.y + Math.floor(index / moving.piece.width),
+          1,
+          1,
+        );
+      }
+    });
+  }
 
   canvas.style.width = state.previewZoom === "fit"
     ? "100%"
