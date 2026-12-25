@@ -33,6 +33,8 @@ const elements = {
   gridHeight: document.querySelector("#grid-height"),
   applyGrid: document.querySelector("#apply-grid"),
   zoomLevel: document.querySelector("#zoom-level"),
+  zoomIn: document.querySelector("#zoom-in"),
+  zoomOut: document.querySelector("#zoom-out"),
   zoomValue: document.querySelector("#zoom-value"),
   toolButtons: [...document.querySelectorAll("[data-tool]")],
   undoButton: document.querySelector("#undo-button"),
@@ -69,6 +71,7 @@ const elements = {
   layerList: document.querySelector("#layer-list"),
   addLayer: document.querySelector("#add-layer"),
   deleteLayer: document.querySelector("#delete-layer"),
+  duplicateLayer: document.querySelector("#duplicate-layer"),
   layerUp: document.querySelector("#layer-up"),
   layerDown: document.querySelector("#layer-down"),
   canvasWrap: document.querySelector(".canvas-wrap"),
@@ -725,6 +728,7 @@ function renderLayers() {
 
   elements.addLayer.disabled = state.layers.length >= MAX_LAYERS;
   elements.deleteLayer.disabled = state.layers.length === 1;
+  elements.duplicateLayer.disabled = state.layers.length >= MAX_LAYERS;
   elements.layerUp.disabled = state.activeLayer === state.layers.length - 1;
   elements.layerDown.disabled = state.activeLayer === 0;
 }
@@ -763,6 +767,19 @@ function addLayer() {
   state.layers.splice(state.activeLayer + 1, 0, layer);
   state.activeLayer += 1;
   finishLayerChange(`Added ${layer.name}.`);
+}
+
+function duplicateLayer() {
+  if (state.layers.length >= MAX_LAYERS) {
+    return;
+  }
+
+  commitHistorySnapshot();
+  const source = state.layers[state.activeLayer];
+  const layer = createLayer([...source.cells], `${source.name} copy`, source.visible);
+  state.layers.splice(state.activeLayer + 1, 0, layer);
+  state.activeLayer += 1;
+  finishLayerChange(`Copied ${source.name}.`);
 }
 
 function deleteLayer() {
@@ -2413,6 +2430,7 @@ function addCurrentColorToPalette() {
 
   state.palette.push(state.selectedColor);
   renderPalette();
+  elements.paletteSwatches.scrollTop = elements.paletteSwatches.scrollHeight;
   persistState();
   setStatus(`Saved ${state.selectedColor.toUpperCase()} to the palette.`);
 }
@@ -2480,6 +2498,7 @@ function bindEvents() {
 
   elements.addLayer.addEventListener("click", addLayer);
   elements.deleteLayer.addEventListener("click", deleteLayer);
+  elements.duplicateLayer.addEventListener("click", duplicateLayer);
   elements.layerUp.addEventListener("click", () => moveLayer(1));
   elements.layerDown.addEventListener("click", () => moveLayer(-1));
 
@@ -2501,6 +2520,14 @@ function bindEvents() {
     const width = clamp(Number(elements.gridWidth.value) || state.width, 1, MAX_GRID_SIZE);
     const height = clamp(Number(elements.gridHeight.value) || state.height, 1, MAX_GRID_SIZE);
     applyGridResize(width, height);
+  });
+
+  [[elements.zoomOut, -1], [elements.zoomIn, 1]].forEach(([button, step]) => {
+    button.addEventListener("click", () => {
+      if (setZoom(state.zoom + step)) {
+        persistState();
+      }
+    });
   });
 
   elements.zoomLevel.addEventListener("input", () => {

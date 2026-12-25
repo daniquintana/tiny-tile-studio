@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Tiny Tile Studio</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./styles.css?v=20261225a" />
-    <script src="./app.js?v=20261225a" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=20261225d" />
+    <script src="./app.js?v=20261225d" defer></script>
   </head>
   <body>
     <div class="app-shell">
@@ -168,6 +168,7 @@
               <button id="delete-layer" class="tool-button">Delete Layer</button>
               <button id="layer-up" class="tool-button">Move Up</button>
               <button id="layer-down" class="tool-button">Move Down</button>
+              <button id="duplicate-layer" class="tool-button">Copy Layer</button>
             </div>
           </section>
 
@@ -214,19 +215,22 @@
               <button class="pill-button" data-preset-size="48">48 x 48</button>
             </div>
 
-            <label class="field">
+            <div class="field">
               <span>Preview Zoom</span>
               <div class="range-row">
+                <button type="button" id="zoom-out" class="pill-button" aria-label="Zoom out">−</button>
                 <input
                   id="zoom-level"
                   type="range"
                   min="1"
                   max="36"
                   value="22"
+                  aria-label="Zoom"
                 />
+                <button type="button" id="zoom-in" class="pill-button" aria-label="Zoom in">+</button>
                 <output id="zoom-value" for="zoom-level">22 px</output>
               </div>
-            </label>
+            </div>
 
             <label class="field">
               <span>Selection Snap Grid</span>

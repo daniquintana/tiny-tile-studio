@@ -1220,3 +1220,29 @@ button.status-chip {
 .preview {
   margin-top: 0;
 }
+
+#duplicate-layer {
+  grid-column: 1 / -1;
+}
+
+/* Saved colors scroll instead of making the panel taller. */
+.palette-swatches {
+  max-height: 176px;
+  overflow-y: auto;
+  grid-auto-rows: max-content;
+  align-content: start;
+  padding: 4px;
+  scrollbar-width: thin;
+}
+
+.range-row input[type="range"] {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+}
+
+#zoom-out,
+#zoom-in {
+  flex: 0 0 auto;
+  min-width: 36px;
+}
