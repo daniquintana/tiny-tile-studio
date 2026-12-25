@@ -4,7 +4,11 @@ const MAX_GRID_CELLS = 1_500_000;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 36;
 const MAX_PREVIEW_SIZE = 1000;
-const MAX_INTERACTIVE_PREVIEW_SIZE = 4096;
+// Largest on-screen size of the editing canvas, in CSS pixels per side.
+const MAX_INTERACTIVE_PREVIEW_SIZE = 16384;
+// Limits for the canvas bitmap itself. Past these it is stretched on screen instead.
+const MAX_BITMAP_SIDE = 8192;
+const MAX_BITMAP_AREA = 16_777_216;
 const HISTORY_LIMIT = 80;
 const MAX_LAYERS = 16;
 const SNAP_SIZES = [1, 2, 4, 8, 16, 32];
@@ -400,13 +404,22 @@ function drawCheckerboard(context, width, height, size) {
 }
 
 function renderCanvas() {
-  elements.canvas.width = state.width * state.zoom;
-  elements.canvas.height = state.height * state.zoom;
-  elements.canvas.style.width = `${state.width * state.zoom}px`;
-  elements.canvas.style.height = `${state.height * state.zoom}px`;
+  const viewWidth = state.width * state.zoom;
+  const viewHeight = state.height * state.zoom;
+  const renderZoom = Math.max(1, Math.min(
+    state.zoom,
+    Math.floor(MAX_BITMAP_SIDE / Math.max(state.width, state.height)),
+    Math.floor(Math.sqrt(MAX_BITMAP_AREA / (state.width * state.height))),
+  ));
+  elements.canvas.width = state.width * renderZoom;
+  elements.canvas.height = state.height * renderZoom;
+  elements.canvas.style.width = `${viewWidth}px`;
+  elements.canvas.style.height = `${viewHeight}px`;
+  // Everything below draws in on-screen units.
+  ctx.setTransform(renderZoom / state.zoom, 0, 0, renderZoom / state.zoom, 0, 0);
   elements.canvas.style.cursor = getCanvasCursor();
-  ctx.clearRect(0, 0, elements.canvas.width, elements.canvas.height);
-  drawCheckerboard(ctx, elements.canvas.width, elements.canvas.height, Math.max(6, Math.floor(state.zoom / 2)));
+  ctx.clearRect(0, 0, viewWidth, viewHeight);
+  drawCheckerboard(ctx, viewWidth, viewHeight, Math.max(6, Math.floor(state.zoom / 2)));
 
   const composite = getCompositeCells();
   composite.forEach((color, index) => {
@@ -429,21 +442,22 @@ function renderCanvas() {
   if (state.showGrid) {
     if (state.zoom >= 3) {
       ctx.strokeStyle = "rgba(23, 50, 68, 0.18)";
-      ctx.lineWidth = 1;
+      const hairline = state.zoom / renderZoom;
+      ctx.lineWidth = hairline;
 
       for (let x = 0; x <= state.width; x += 1) {
-        const position = x * state.zoom + 0.5;
+        const position = x * state.zoom + hairline / 2;
         ctx.beginPath();
         ctx.moveTo(position, 0);
-        ctx.lineTo(position, elements.canvas.height);
+        ctx.lineTo(position, viewHeight);
         ctx.stroke();
       }
 
       for (let y = 0; y <= state.height; y += 1) {
-        const position = y * state.zoom + 0.5;
+        const position = y * state.zoom + hairline / 2;
         ctx.beginPath();
         ctx.moveTo(0, position);
-        ctx.lineTo(elements.canvas.width, position);
+        ctx.lineTo(viewWidth, position);
         ctx.stroke();
       }
     }
@@ -456,7 +470,7 @@ function renderCanvas() {
         const position = x * state.zoom + 0.5;
         ctx.beginPath();
         ctx.moveTo(position, 0);
-        ctx.lineTo(position, elements.canvas.height);
+        ctx.lineTo(position, viewHeight);
         ctx.stroke();
       }
 
@@ -464,7 +478,7 @@ function renderCanvas() {
         const position = y * state.zoom + 0.5;
         ctx.beginPath();
         ctx.moveTo(0, position);
-        ctx.lineTo(elements.canvas.width, position);
+        ctx.lineTo(viewWidth, position);
         ctx.stroke();
       }
     }
