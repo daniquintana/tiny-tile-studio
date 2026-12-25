@@ -1221,10 +1221,6 @@ button.status-chip {
   margin-top: 0;
 }
 
-#duplicate-layer {
-  grid-column: 1 / -1;
-}
-
 /* Saved colors scroll instead of making the panel taller. */
 .palette-swatches {
   max-height: 176px;

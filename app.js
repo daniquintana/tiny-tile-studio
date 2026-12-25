@@ -72,6 +72,7 @@ const elements = {
   addLayer: document.querySelector("#add-layer"),
   deleteLayer: document.querySelector("#delete-layer"),
   duplicateLayer: document.querySelector("#duplicate-layer"),
+  renameLayer: document.querySelector("#rename-layer"),
   layerUp: document.querySelector("#layer-up"),
   layerDown: document.querySelector("#layer-down"),
   canvasWrap: document.querySelector(".canvas-wrap"),
@@ -780,6 +781,21 @@ function duplicateLayer() {
   state.layers.splice(state.activeLayer + 1, 0, layer);
   state.activeLayer += 1;
   finishLayerChange(`Copied ${source.name}.`);
+}
+
+function renameLayer() {
+  const layer = state.layers[state.activeLayer];
+  const name = window.prompt("Layer name", layer.name)?.trim().slice(0, 40);
+
+  if (!name || name === layer.name) {
+    return;
+  }
+
+  commitHistorySnapshot();
+  state.layers[state.activeLayer].name = name;
+  persistState();
+  renderAll();
+  setStatus(`Renamed to ${name}.`);
 }
 
 function deleteLayer() {
@@ -2499,6 +2515,7 @@ function bindEvents() {
   elements.addLayer.addEventListener("click", addLayer);
   elements.deleteLayer.addEventListener("click", deleteLayer);
   elements.duplicateLayer.addEventListener("click", duplicateLayer);
+  elements.renameLayer.addEventListener("click", renameLayer);
   elements.layerUp.addEventListener("click", () => moveLayer(1));
   elements.layerDown.addEventListener("click", () => moveLayer(-1));
 
